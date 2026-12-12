@@ -9,7 +9,8 @@ new Phaser.Game({
   height: WORLD_SIZE,
   parent: 'game',
   backgroundColor: '#000000',
-  pixelArt: true,
+  // The art is smooth (not pixel art) and drawn scaled down, so keep linear filtering.
+  pixelArt: false,
   physics: {
     default: 'arcade',
     arcade: { debug: false },

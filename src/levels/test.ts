@@ -1,20 +1,20 @@
 import { TILE, type GridPosition, type Level, type TileType } from '../types';
 
 // Temporary test layout (15x15 tiles of 32px). Replaced by real levels in a later step.
-// . = empty, 1 = brick, 2 = steel, P = player spawn (exactly one)
+// . = empty, 1 = brick, 2 = steel, ~ = water, # = bushes, P = player spawn (exactly one)
 const rows = [
-  '...............',
-  '.11..11...11.1.',
+  '##...........##',
+  '#11..11...11.1.',
   '.11..11...11.1.',
   '.........2.....',
   '..222......111.',
   '...........111.',
   '.1...11111.....',
-  '.1.....2.....2.',
+  '.1.~~..2..~~.2.',
   '.1...11111.....',
   '...........11..',
   '..111..2...11..',
-  '..1...........1',
+  '..1...##......1',
   '..1..11...11..1',
   '.....1.....1...',
   '.......P.......',
@@ -24,6 +24,8 @@ const TILE_CODES: Record<string, TileType> = {
   '.': TILE.EMPTY,
   '1': TILE.BRICK,
   '2': TILE.STEEL,
+  '~': TILE.WATER,
+  '#': TILE.BUSH,
   'P': TILE.EMPTY,
 };
 
