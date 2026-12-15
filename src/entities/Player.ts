@@ -1,5 +1,5 @@
 import * as Phaser from 'phaser';
-import { DEPTH, TANK_SIZE } from '../config';
+import { DEPTH, TANK_SIZE, TILE_SIZE } from '../config';
 import type { Direction } from '../types';
 
 const SPEED = 100;
@@ -7,8 +7,16 @@ const SPEED = 100;
 // Sprite angle for each facing (the Kenney texture faces down).
 const ANGLE: Record<Direction, number> = { up: 180, right: -90, down: 0, left: 90 };
 
+// On turning, the tank lines up with a half-tile grid. Multiples of 16px are both tile
+// centres (one-tile corridors) and tile edges (two-tile corridors), and since walls sit
+// on tile edges, rounding to this grid never pushes the tank into a wall.
+const SNAP = TILE_SIZE / 2;
+const snap = (value: number): number => Math.round(value / SNAP) * SNAP;
+const isHorizontal = (direction: Direction): boolean => direction === 'left' || direction === 'right';
+
 export default class Player extends Phaser.Physics.Arcade.Sprite {
   private readonly cursors: Phaser.Types.Input.Keyboard.CursorKeys;
+  private facing: Direction = 'up';
 
   constructor(scene: Phaser.Scene, x: number, y: number) {
     super(scene, x, y, 'tank');
@@ -21,6 +29,7 @@ export default class Player extends Phaser.Physics.Arcade.Sprite {
     this.setScale(TANK_SIZE / side);
     this.setBodySize(side, side, true);
     this.setDepth(DEPTH.TANKS);
+    this.setAngle(ANGLE[this.facing]);
     this.setCollideWorldBounds(true);
 
     // Typed as nullable because the keyboard plugin can be disabled in the game config.
@@ -41,6 +50,13 @@ export default class Player extends Phaser.Physics.Arcade.Sprite {
   }
 
   private move(direction: Direction, vx: number, vy: number): void {
+    // Turning onto the other axis: snap the coordinate across the new path, so the tank
+    // slides into gaps instead of snagging on wall corners.
+    if (isHorizontal(direction) !== isHorizontal(this.facing)) {
+      if (isHorizontal(direction)) this.y = snap(this.y);
+      else this.x = snap(this.x);
+    }
+    this.facing = direction;
     this.setAngle(ANGLE[direction]);
     this.setVelocity(vx, vy);
   }
