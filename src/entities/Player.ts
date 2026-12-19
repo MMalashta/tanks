@@ -1,10 +1,11 @@
 import * as Phaser from 'phaser';
+import { DEPTH, TANK_SIZE } from '../config';
 import type { Direction } from '../types';
 
 const SPEED = 100;
 
-// Sprite angle for each facing (the texture is drawn facing up).
-const ANGLE: Record<Direction, number> = { up: 0, right: 90, down: 180, left: -90 };
+// Sprite angle for each facing (the Kenney texture faces down).
+const ANGLE: Record<Direction, number> = { up: 180, right: -90, down: 0, left: 90 };
 
 export default class Player extends Phaser.Physics.Arcade.Sprite {
   private readonly cursors: Phaser.Types.Input.Keyboard.CursorKeys;
@@ -14,6 +15,12 @@ export default class Player extends Phaser.Physics.Arcade.Sprite {
     scene.add.existing(this);
     scene.physics.add.existing(this);
 
+    // The texture is 42x46: scale its longer side to TANK_SIZE and use a square body,
+    // so turning never changes which gaps the tank fits through.
+    const side = Math.max(this.width, this.height);
+    this.setScale(TANK_SIZE / side);
+    this.setBodySize(side, side, true);
+    this.setDepth(DEPTH.TANKS);
     this.setCollideWorldBounds(true);
 
     // Typed as nullable because the keyboard plugin can be disabled in the game config.
