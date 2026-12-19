@@ -10,12 +10,8 @@ type Sprite = Phaser.Physics.Arcade.Sprite;
 /** Centre of a grid cell in world pixels. */
 const cellCenter = (index: number): number => index * TILE_SIZE + TILE_SIZE / 2;
 
-// How far a shell's blast reaches to each side of its path. Tanks (and so shells) travel on
-// a 16px lane grid, so this knocks out exactly the two brick pieces across the lane; the
-// 1px short of a full half tile keeps it off pieces that merely touch the blast's edge.
-const BLAST_ACROSS = TILE_SIZE / 2 - 1;
-// How deep the blast reaches along the path around the shell's nose: only the first row.
-const BLAST_DEPTH = 2;
+/** Nearest shell lane: lanes run every half tile, the same grid tanks snap to. */
+const toLane = (value: number): number => Math.round(value / BRICK_PIECE) * BRICK_PIECE;
 
 export default class GameScene extends Phaser.Scene {
   /** Brick pieces (a quarter tile each): block tanks, broken by shells. */
@@ -41,6 +37,7 @@ export default class GameScene extends Phaser.Scene {
       .setTileScale(TILE_SIZE / groundSize)
       .setDepth(DEPTH.GROUND);
 
+    this.playerBullet = null; // the scene instance is reused when it restarts
     this.bricks = this.physics.add.staticGroup();
     this.steel = this.physics.add.staticGroup();
     this.water = this.physics.add.staticGroup();
@@ -53,7 +50,7 @@ export default class GameScene extends Phaser.Scene {
     this.physics.add.collider(this.player, [this.bricks, this.steel, this.water]);
 
     this.bullets = this.physics.add.group();
-    this.physics.add.overlap(this.bullets, this.bricks, (bullet) => this.onBrickHit(bullet as Bullet));
+    this.physics.add.overlap(this.bullets, this.bricks, (bullet, piece) => this.onBrickHit(bullet as Bullet, piece as Sprite));
     this.physics.add.overlap(this.bullets, this.steel, (bullet) => this.explode(bullet as Bullet));
     this.physics.world.on(Phaser.Physics.Arcade.Events.WORLD_BOUNDS, (body: Phaser.Physics.Arcade.Body) => {
       if (body.gameObject instanceof Bullet) this.explode(body.gameObject);
@@ -98,7 +95,7 @@ export default class GameScene extends Phaser.Scene {
   private addBrick(x: number, y: number): void {
     const offset = BRICK_PIECE / 2;
     [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([dx = 0, dy = 0], quarter) => {
-      const piece = this.bricks.create(x + dx * offset, y + dy * offset, 'brick', `q${quarter}`) as Sprite;
+      const piece = this.bricks.create(x + dx * offset, y + dy * offset, 'brickPieces', `q${quarter}`) as Sprite;
       piece.setDisplaySize(BRICK_PIECE, BRICK_PIECE).setDepth(DEPTH.BLOCKS).refreshBody();
     });
   }
@@ -114,18 +111,25 @@ export default class GameScene extends Phaser.Scene {
     this.playerBullet = bullet;
   }
 
-  private onBrickHit(bullet: Bullet): void {
+  /**
+   * Knocks out the row of pieces the shell hit, two pieces wide: one each side of its lane.
+   * The row comes from the piece Phaser reports, so the shell's exact depth doesn't matter.
+   */
+  private onBrickHit(bullet: Bullet, hit: Sprite): void {
     // A shell can overlap several pieces in one step; only the first hit counts.
     if (!bullet.active) return;
 
-    const { x, y } = bullet.tip;
-    const blast = isHorizontal(bullet.direction)
-      ? new Phaser.Geom.Rectangle(x - BLAST_DEPTH, y - BLAST_ACROSS, BLAST_DEPTH * 2, BLAST_ACROSS * 2)
-      : new Phaser.Geom.Rectangle(x - BLAST_ACROSS, y - BLAST_DEPTH, BLAST_ACROSS * 2, BLAST_DEPTH * 2);
+    // Round to the lane in case something nudged the shooter off the lane grid.
+    const horizontal = isHorizontal(bullet.direction);
+    const lane = toLane(horizontal ? bullet.center.y : bullet.center.x);
+    const row = horizontal ? hit.x : hit.y;
 
     // Copy the list: destroying a piece removes it from the group.
     for (const piece of [...this.bricks.getChildren()] as Sprite[]) {
-      if (Phaser.Geom.Intersects.RectangleToRectangle(blast, piece.getBounds())) piece.destroy();
+      const along = horizontal ? piece.x : piece.y;
+      const across = horizontal ? piece.y : piece.x;
+      // Piece centres sit half a piece off the lane, so "< BRICK_PIECE" means "touches it".
+      if (Math.abs(along - row) < 1 && Math.abs(across - lane) < BRICK_PIECE) piece.destroy();
     }
     this.explode(bullet);
   }
@@ -134,7 +138,10 @@ export default class GameScene extends Phaser.Scene {
   private explode(bullet: Bullet): void {
     if (!bullet.active) return;
     const { x, y } = bullet.tip;
-    bullet.destroy();
+    // Physics is mid-way through its collision pass here, and destroying the shell now
+    // would make it skip the next shell in the group. Switch it off now; destroy it later.
+    bullet.disableBody(true, true);
+    this.events.once(Phaser.Scenes.Events.POST_UPDATE, () => bullet.destroy());
 
     const flash = this.add.image(x, y, 'explosion').setDisplaySize(16, 16).setDepth(DEPTH.EFFECTS);
     this.tweens.add({

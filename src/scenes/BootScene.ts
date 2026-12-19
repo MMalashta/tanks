@@ -30,11 +30,14 @@ export default class BootScene extends Phaser.Scene {
     this.scene.start('Game');
   }
 
-  // Frames 'q0'..'q3' (top-left, top-right, bottom-left, bottom-right) cut the brick art
-  // into quarters, one per brick piece.
+  // A separate 'brickPieces' texture whose frames 'q0'..'q3' (top-left, top-right,
+  // bottom-left, bottom-right) cut the brick art into quarters, one per brick piece.
+  // Separate so 'brick' itself still shows the whole crate by default.
   private addBrickPieceFrames(): void {
-    const texture = this.textures.get('brick');
-    const { width, height } = texture.getSourceImage();
+    const image = this.textures.get('brick').getSourceImage() as HTMLImageElement;
+    const texture = this.textures.addImage('brickPieces', image);
+    if (!texture) throw new Error('Boot: could not create the brickPieces texture');
+    const { width, height } = image;
     const w = Math.floor(width / 2);
     const h = Math.floor(height / 2);
     texture.add('q0', 0, 0, 0, w, h);

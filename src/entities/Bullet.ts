@@ -31,10 +31,16 @@ export default class Bullet extends Phaser.Physics.Arcade.Sprite {
     body.setVelocity(x * SPEED, y * SPEED);
   }
 
+  /** Centre of the physics body. Collision callbacks run before Phaser moves the sprite
+   *  to match the body, so during a hit the sprite's x/y are one step behind; this isn't. */
+  get center(): Phaser.Math.Vector2 {
+    return (this.body as Phaser.Physics.Arcade.Body).center;
+  }
+
   /** The shell's nose: where it meets whatever it hits. */
-  get tip(): Phaser.Math.Vector2 {
+  get tip(): { x: number; y: number } {
+    const body = this.body as Phaser.Physics.Arcade.Body;
     const { x, y } = DIRECTION_VECTOR[this.direction];
-    const half = this.height / 2; // the texture's long side runs along the flight path
-    return new Phaser.Math.Vector2(this.x + x * half, this.y + y * half);
+    return { x: body.center.x + x * body.halfWidth, y: body.center.y + y * body.halfHeight };
   }
 }
