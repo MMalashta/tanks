@@ -63,16 +63,27 @@ export default class Player extends Phaser.Physics.Arcade.Sprite {
     // slides into gaps instead of snagging on wall corners.
     if (isHorizontal(direction) !== isHorizontal(this.facing)) {
       // update() runs after this frame's physics step but before Phaser copies that step's
-      // movement onto the sprite, so read the body's post-step centre and reset() to the
-      // snapped point: reset also cancels the pending movement, keeping the snap exact.
-      const body = this.body as Phaser.Physics.Arcade.Body;
-      const x = body.position.x + body.halfWidth;
-      const y = body.position.y + body.halfHeight;
-      if (isHorizontal(direction)) body.reset(x, snap(y));
-      else body.reset(snap(x), y);
+      // movement onto the sprite, so start from the body's post-step centre.
+      const { x, y } = (this.body as Phaser.Physics.Arcade.Body).center;
+      if (isHorizontal(direction)) this.placeAt(x, snap(y));
+      else this.placeAt(snap(x), y);
     }
     this.facing = direction;
     this.setAngle(ANGLE[direction]);
     this.setVelocity(vx, vy);
+  }
+
+  /**
+   * Moves the tank (sprite and body) to (x, y) and drops the movement Phaser would
+   * otherwise still add this frame. Not body.reset(): that places the body from the
+   * sprite's top-left corner, which turns with the sprite, so a rotated tank near the
+   * map edge got pushed back by the world bounds and jumped about a tile.
+   */
+  private placeAt(x: number, y: number): void {
+    const body = this.body as Phaser.Physics.Arcade.Body;
+    this.setPosition(x, y);
+    body.updateFromGameObject();
+    body.prev.copy(body.position);
+    body.prevFrame.copy(body.position);
   }
 }
