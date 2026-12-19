@@ -19,10 +19,11 @@ export default class GameScene extends Phaser.Scene {
   }
 
   create(): void {
-    // The ground texture is 64px; show it at tile size.
+    // Show the ground texture at tile size, whatever size the image is.
+    const groundSize = this.textures.get('ground').getSourceImage().width;
     this.add.tileSprite(0, 0, WORLD_SIZE, WORLD_SIZE, 'ground')
       .setOrigin(0)
-      .setTileScale(TILE_SIZE / 64)
+      .setTileScale(TILE_SIZE / groundSize)
       .setDepth(DEPTH.GROUND);
 
     this.walls = this.physics.add.staticGroup();
