@@ -53,8 +53,14 @@ export default class Player extends Phaser.Physics.Arcade.Sprite {
     // Turning onto the other axis: snap the coordinate across the new path, so the tank
     // slides into gaps instead of snagging on wall corners.
     if (isHorizontal(direction) !== isHorizontal(this.facing)) {
-      if (isHorizontal(direction)) this.y = snap(this.y);
-      else this.x = snap(this.x);
+      // update() runs after this frame's physics step but before Phaser copies that step's
+      // movement onto the sprite, so read the body's post-step centre and reset() to the
+      // snapped point: reset also cancels the pending movement, keeping the snap exact.
+      const body = this.body as Phaser.Physics.Arcade.Body;
+      const x = body.position.x + body.halfWidth;
+      const y = body.position.y + body.halfHeight;
+      if (isHorizontal(direction)) body.reset(x, snap(y));
+      else body.reset(snap(x), y);
     }
     this.facing = direction;
     this.setAngle(ANGLE[direction]);
