@@ -1,6 +1,9 @@
 import * as Phaser from 'phaser';
 import { DEPTH, TANK_SIZE, TILE_SIZE } from '../config';
-import type { Direction } from '../types';
+import { isHorizontal, type Direction } from '../types';
+
+/** Asks the scene for a shell from (x, y), the tank's centre, heading `direction`. */
+export type FireHandler = (x: number, y: number, direction: Direction) => void;
 
 const SPEED = 100;
 
@@ -12,13 +15,14 @@ const ANGLE: Record<Direction, number> = { up: 180, right: -90, down: 0, left: 9
 // on tile edges, rounding to this grid never pushes the tank into a wall.
 const SNAP = TILE_SIZE / 2;
 const snap = (value: number): number => Math.round(value / SNAP) * SNAP;
-const isHorizontal = (direction: Direction): boolean => direction === 'left' || direction === 'right';
 
 export default class Player extends Phaser.Physics.Arcade.Sprite {
   private readonly cursors: Phaser.Types.Input.Keyboard.CursorKeys;
+  private readonly fireKey: Phaser.Input.Keyboard.Key;
+  private readonly onFire: FireHandler;
   private facing: Direction = 'up';
 
-  constructor(scene: Phaser.Scene, x: number, y: number) {
+  constructor(scene: Phaser.Scene, x: number, y: number, onFire: FireHandler) {
     super(scene, x, y, 'tank');
     scene.add.existing(this);
     scene.physics.add.existing(this);
@@ -36,6 +40,8 @@ export default class Player extends Phaser.Physics.Arcade.Sprite {
     const { keyboard } = scene.input;
     if (!keyboard) throw new Error('Player: keyboard input is disabled');
     this.cursors = keyboard.createCursorKeys();
+    this.fireKey = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE);
+    this.onFire = onFire;
   }
 
   update(): void {
@@ -47,6 +53,9 @@ export default class Player extends Phaser.Physics.Arcade.Sprite {
     else if (right.isDown) this.move('right', SPEED, 0);
     else if (up.isDown) this.move('up', 0, -SPEED);
     else if (down.isDown) this.move('down', 0, SPEED);
+
+    // One shot per press; the scene decides whether a shell may be fired.
+    if (Phaser.Input.Keyboard.JustDown(this.fireKey)) this.onFire(this.x, this.y, this.facing);
   }
 
   private move(direction: Direction, vx: number, vy: number): void {

@@ -20,11 +20,27 @@ export default class BootScene extends Phaser.Scene {
     this.load.image('steel', `${KENNEY}/crateMetal.png`);
     this.load.image('bush', `${KENNEY}/treeGreen_large.png`);
     this.load.image('ground', `${KENNEY}/tileSand1.png`);
+    this.load.image('bullet', `${KENNEY}/bulletDark2.png`);
+    this.load.image('explosion', `${KENNEY}/explosion3.png`);
   }
 
   create(): void {
     this.makeWater();
+    this.addBrickPieceFrames();
     this.scene.start('Game');
+  }
+
+  // Frames 'q0'..'q3' (top-left, top-right, bottom-left, bottom-right) cut the brick art
+  // into quarters, one per brick piece.
+  private addBrickPieceFrames(): void {
+    const texture = this.textures.get('brick');
+    const { width, height } = texture.getSourceImage();
+    const w = Math.floor(width / 2);
+    const h = Math.floor(height / 2);
+    texture.add('q0', 0, 0, 0, w, h);
+    texture.add('q1', 0, w, 0, w, h);
+    texture.add('q2', 0, 0, h, w, h);
+    texture.add('q3', 0, w, h, w, h);
   }
 
   // The pack has no water tile, so it is drawn here.
