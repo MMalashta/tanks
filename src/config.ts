@@ -10,5 +10,9 @@ export const DEPTH = {
   GROUND: 0,
   BLOCKS: 1, // walls and water
   TANKS: 2,
-  COVER: 3, // bushes hide tanks
+  COVER: 3, // bushes hide tanks (and shells)
+  EFFECTS: 4, // explosions
 } as const;
+
+// Bricks are split into 2x2 pieces of this size; shells knock out pieces, not whole tiles.
+export const BRICK_PIECE = TILE_SIZE / 2;
