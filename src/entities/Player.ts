@@ -1,5 +1,6 @@
 import * as Phaser from 'phaser';
-import { DEPTH, TANK_SIZE, TILE_SIZE } from '../config';
+import { DEPTH, TANK_SIZE } from '../config';
+import { toLane } from '../grid';
 import { isHorizontal, type Direction } from '../types';
 
 /** Asks the scene for a shell from (x, y), the tank's centre, heading `direction`. */
@@ -9,12 +10,6 @@ const SPEED = 100;
 
 // Sprite angle for each facing (the Kenney texture faces down).
 const ANGLE: Record<Direction, number> = { up: 180, right: -90, down: 0, left: 90 };
-
-// On turning, the tank lines up with a half-tile grid. Multiples of 16px are both tile
-// centres (one-tile corridors) and tile edges (two-tile corridors), and since walls sit
-// on tile edges, rounding to this grid never pushes the tank into a wall.
-const SNAP = TILE_SIZE / 2;
-const snap = (value: number): number => Math.round(value / SNAP) * SNAP;
 
 export default class Player extends Phaser.Physics.Arcade.Sprite {
   private readonly cursors: Phaser.Types.Input.Keyboard.CursorKeys;
@@ -59,14 +54,14 @@ export default class Player extends Phaser.Physics.Arcade.Sprite {
   }
 
   private move(direction: Direction, vx: number, vy: number): void {
-    // Turning onto the other axis: snap the coordinate across the new path, so the tank
-    // slides into gaps instead of snagging on wall corners.
+    // Turning onto the other axis: snap the coordinate across the new path to a lane (see
+    // grid.ts), so the tank slides into gaps instead of snagging on wall corners.
     if (isHorizontal(direction) !== isHorizontal(this.facing)) {
       // update() runs after this frame's physics step but before Phaser copies that step's
       // movement onto the sprite, so start from the body's post-step centre.
       const { x, y } = (this.body as Phaser.Physics.Arcade.Body).center;
-      if (isHorizontal(direction)) this.placeAt(x, snap(y));
-      else this.placeAt(snap(x), y);
+      if (isHorizontal(direction)) this.placeAt(x, toLane(y));
+      else this.placeAt(toLane(x), y);
     }
     this.facing = direction;
     this.setAngle(ANGLE[direction]);

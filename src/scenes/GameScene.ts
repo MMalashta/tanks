@@ -1,19 +1,21 @@
 import * as Phaser from 'phaser';
 import { BRICK_PIECE, DEPTH, TANK_SIZE, TILE_SIZE, WORLD_SIZE } from '../config';
-import { level } from '../levels/test';
-import { DIRECTION_VECTOR, TILE, isHorizontal, type Direction, type TileType } from '../types';
+import { brickPieceCenters, piecesToBreak } from '../bricks';
+import { cellCenter } from '../grid';
+import { level as testLevel } from '../levels/test';
+import { DIRECTION_VECTOR, TILE, type Direction, type Level, type TileType } from '../types';
 import Bullet from '../entities/Bullet';
 import Player from '../entities/Player';
 
 type Sprite = Phaser.Physics.Arcade.Sprite;
 
-/** Centre of a grid cell in world pixels. */
-const cellCenter = (index: number): number => index * TILE_SIZE + TILE_SIZE / 2;
-
-/** Nearest shell lane: lanes run every half tile, the same grid tanks snap to. */
-const toLane = (value: number): number => Math.round(value / BRICK_PIECE) * BRICK_PIECE;
+/** Data the scene can be started with: `scene.start('Game', { level })`. */
+export interface GameSceneData {
+  level?: Level;
+}
 
 export default class GameScene extends Phaser.Scene {
+  private level: Level = testLevel;
   /** Brick pieces (a quarter tile each): block tanks, broken by shells. */
   private bricks!: Phaser.Physics.Arcade.StaticGroup;
   /** Block tanks and stop shells, but don't break. */
@@ -29,7 +31,12 @@ export default class GameScene extends Phaser.Scene {
     super('Game');
   }
 
+  init(data: GameSceneData): void {
+    this.level = data.level ?? testLevel;
+  }
+
   create(): void {
+    const { level } = this;
     // Show the ground texture at tile size, whatever size the image is.
     const groundSize = this.textures.get('ground').getSourceImage().width;
     this.add.tileSprite(0, 0, WORLD_SIZE, WORLD_SIZE, 'ground')
@@ -93,9 +100,8 @@ export default class GameScene extends Phaser.Scene {
 
   /** A brick tile is four separate pieces, so shells can break it bit by bit. */
   private addBrick(x: number, y: number): void {
-    const offset = BRICK_PIECE / 2;
-    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([dx = 0, dy = 0], quarter) => {
-      const piece = this.bricks.create(x + dx * offset, y + dy * offset, 'brickPieces', `q${quarter}`) as Sprite;
+    brickPieceCenters(x, y).forEach((center, quarter) => {
+      const piece = this.bricks.create(center.x, center.y, 'brickPieces', `q${quarter}`) as Sprite;
       piece.setDisplaySize(BRICK_PIECE, BRICK_PIECE).setDepth(DEPTH.BLOCKS).refreshBody();
     });
   }
@@ -111,26 +117,14 @@ export default class GameScene extends Phaser.Scene {
     this.playerBullet = bullet;
   }
 
-  /**
-   * Knocks out the row of pieces the shell hit, two pieces wide: one each side of its lane.
-   * The row comes from the piece Phaser reports, so the shell's exact depth doesn't matter.
-   */
+  /** Knocks out a row of pieces (see piecesToBreak) and explodes the shell. */
   private onBrickHit(bullet: Bullet, hit: Sprite): void {
     // A shell can overlap several pieces in one step; only the first hit counts.
     if (!bullet.active) return;
-
-    // Round to the lane in case something nudged the shooter off the lane grid.
-    const horizontal = isHorizontal(bullet.direction);
-    const lane = toLane(horizontal ? bullet.center.y : bullet.center.x);
-    const row = horizontal ? hit.x : hit.y;
-
-    // Copy the list: destroying a piece removes it from the group.
-    for (const piece of [...this.bricks.getChildren()] as Sprite[]) {
-      const along = horizontal ? piece.x : piece.y;
-      const across = horizontal ? piece.y : piece.x;
-      // Piece centres sit half a piece off the lane, so "< BRICK_PIECE" means "touches it".
-      if (Math.abs(along - row) < 1 && Math.abs(across - lane) < BRICK_PIECE) piece.destroy();
-    }
+    // getChildren() is the group's live list; piecesToBreak returns a new array, so
+    // destroying pieces while looping over it is safe.
+    const pieces = this.bricks.getChildren() as Sprite[];
+    for (const piece of piecesToBreak(pieces, hit, bullet.direction, bullet.center)) piece.destroy();
     this.explode(bullet);
   }
 
